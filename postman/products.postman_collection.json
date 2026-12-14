@@ -1,0 +1,447 @@
+{
+  "info": {
+    "name": "Products API Automation | Local Demo",
+    "description": "Run the collection in order. The lifecycle folder operates on a synthetic product it creates.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "productId",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Read and contract",
+      "item": [
+        {
+          "name": "01 List honors pagination",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/products?limit=10&skip=1"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"01 List honors pagination\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\");",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body).to.include({ limit: 10, skip: 1 });",
+                  "  pm.expect(body.products).to.have.lengthOf(10);",
+                  "  pm.expect(body.products[0].id).to.eql(2);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "02 Product matches JSON Schema",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/products/1"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"02 Product matches JSON Schema\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\");",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body.id).to.eql(1);",
+                  "  pm.response.to.have.jsonSchema({\"title\": \"Product\", \"type\": \"object\", \"required\": [\"id\", \"title\", \"price\", \"category\", \"stock\", \"rating\", \"description\"], \"properties\": {\"id\": {\"type\": \"integer\", \"minimum\": 1}, \"title\": {\"type\": \"string\", \"minLength\": 1}, \"description\": {\"type\": \"string\"}, \"category\": {\"type\": \"string\", \"minLength\": 1}, \"price\": {\"type\": \"number\", \"minimum\": 0}, \"discountPercentage\": {\"type\": \"number\"}, \"rating\": {\"type\": \"number\"}, \"stock\": {\"type\": \"integer\"}, \"tags\": {\"type\": \"array\", \"items\": {\"type\": \"string\"}}, \"sku\": {\"type\": \"string\"}, \"availabilityStatus\": {\"type\": \"string\"}, \"images\": {\"type\": \"array\", \"items\": {\"type\": \"string\"}}, \"thumbnail\": {\"type\": \"string\"}}});",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "03 Search returns matching titles",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/products/search?q=phone&limit=5"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"03 Search returns matching titles\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\");",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body.products.length).to.be.within(1, 5);",
+                  "  body.products.forEach(function (p) { pm.expect(p.title).to.match(/phone/i); });",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Product lifecycle (ordered)",
+      "item": [
+        {
+          "name": "04 POST creates and saves ID",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/products/add",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"QA Demo Product\",\n  \"price\": 19.99,\n  \"category\": \"accessories\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.unset(\"productId\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"04 POST creates and saves ID\", function () {",
+                  "  pm.response.to.have.status(201);",
+                  "  pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\");",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body).to.include({ title: \"QA Demo Product\", price: 19.99, category: \"accessories\" });",
+                  "  pm.expect(Number.isInteger(body.id)).to.eql(true);",
+                  "  pm.expect(body.id).to.be.above(0);",
+                  "  pm.collectionVariables.set(\"productId\", String(body.id));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "05 GET verifies creation persisted",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/products/{{productId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"05 GET verifies creation persisted\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\");",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body).to.include({ id: Number(pm.collectionVariables.get(\"productId\")), title: \"QA Demo Product\", price: 19.99 });",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "06 PUT replaces fields",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/products/{{productId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Updated demo\",\n  \"price\": 29.99,\n  \"category\": \"desk\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"06 PUT replaces fields\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\");",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body).to.include({ title: \"Updated demo\", price: 29.99, category: \"desk\" });",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "07 PATCH changes only price",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/products/{{productId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"price\": 49.99\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"07 PATCH changes only price\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\");",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body).to.include({ title: \"Updated demo\", price: 49.99, category: \"desk\" });",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "08 GET verifies updates persisted",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/products/{{productId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"08 GET verifies updates persisted\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\");",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body).to.include({ id: Number(pm.collectionVariables.get(\"productId\")), title: \"Updated demo\", price: 49.99, category: \"desk\" });",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "09 DELETE removes the created product",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/products/{{productId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"09 DELETE removes the created product\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\");",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body).to.include({ id: Number(pm.collectionVariables.get(\"productId\")), isDeleted: true });",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "10 GET after DELETE returns 404",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/products/{{productId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"10 GET after DELETE returns 404\", function () {",
+                  "  pm.response.to.have.status(404);",
+                  "  pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\");",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body).to.deep.eql({ message: \"Product not found\" });",
+                  "  pm.collectionVariables.unset(\"productId\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Input validation",
+      "item": [
+        {
+          "name": "11 Unknown product returns 404",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/products/999999"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"11 Unknown product returns 404\", function () {",
+                  "  pm.response.to.have.status(404);",
+                  "  pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\");",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body).to.deep.eql({ message: \"Product not found\" });",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "12 Negative price returns 400",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/products/add",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Invalid demo\",\n  \"price\": -1,\n  \"category\": \"desk\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"12 Negative price returns 400\", function () {",
+                  "  pm.response.to.have.status(400);",
+                  "  pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\");",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body).to.deep.eql({ message: \"Invalid product fields\" });",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

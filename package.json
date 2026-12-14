@@ -1,0 +1,17 @@
+{
+  "name": "postman-api-automation-demo",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "mock": "node mock/server.cjs",
+    "test": "postman collection run postman/products.postman_collection.json -e postman/local.postman_environment.json --timeout-request 5000 --no-report-events --output reports",
+    "test:allure": "node scripts/run-allure.cjs"
+  },
+  "devDependencies": {
+    "postman-cli": "1.97.2",
+    "yaml": "2.9.1"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}
